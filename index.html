@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<!-- Author: Tawsif Khandaker | Project: Calculator | Version: 1.6 -->
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<style>
+:root,[data-theme="midnight"]{--bg:#10171a;--panel:#10171a;--ink:#f1f5f4;--key:#263338;--op:#1b262a;--eq:#f2b441;--ease:cubic-bezier(.22,1,.36,1);color-scheme:dark}
+[data-theme="oled"]{--bg:#000;--panel:#080808;--ink:#fff;--key:#171717;--op:#101010;--eq:#ff9f0a;color-scheme:dark}
+[data-theme="nord"]{--bg:#eef2f5;--panel:#fff;--ink:#102a43;--key:#e2e8ee;--op:#d3dde6;--eq:#0284c7;color-scheme:light}
+[data-theme="emerald"]{--bg:#071310;--panel:#0b1b17;--ink:#e6fff7;--key:#16332b;--op:#102620;--eq:#10b981;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;transition:background-color .28s var(--ease),color .28s var(--ease)}
+main{max-width:420px;margin:auto;background:var(--panel);padding:14px;border-radius:14px;transition:background-color .28s var(--ease),max-width .35s var(--ease)}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1,h2{font-size:18px;margin:8px 0}
+button,input,select{font:inherit;color:var(--ink);background:var(--key);border:0;border-radius:8px;padding:10px;transition:transform 110ms var(--ease),background-color 180ms var(--ease),filter 160ms var(--ease)}
+button{cursor:pointer}
+button:hover{filter:brightness(1.22)}
+button:active{transform:scale(.94)}
+:focus-visible{outline:3px solid var(--eq)}
+#s{width:100%;font-size:32px;text-align:right;margin:10px 0}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#keys button{padding:14px 0;font-size:20px}
+#keys .op{background:var(--op)}
+#keys .eq{background:var(--eq);color:#1a1406;font-weight:700}
+#sciKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;padding:8px;border-radius:10px;background:var(--op);transform-origin:top;animation:sciIn .24s var(--ease)}
+#sciKeys button{padding:8px 0;font-size:14px}
+#hist{list-style:none;padding:0;margin:0}
+#hist li{animation:viewIn .22s var(--ease)}
+#hist button{width:100%;text-align:right;margin-bottom:4px}
+#mem{text-align:right;min-height:18px;opacity:.75;margin-top:6px}
+.row{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:110px}
+#out{font-size:24px;font-weight:700;margin:8px 0;display:inline-block}
+a{color:inherit}
+[hidden]{display:none!important}
+
+/* Smooth backdrop + slide-in menu drawer */
+#backdrop{position:fixed;inset:0;background:#0007;backdrop-filter:blur(2px);z-index:4;opacity:0;pointer-events:none;transition:opacity .26s var(--ease)}
+#backdrop.open{opacity:1;pointer-events:auto}
+#menu{position:fixed;top:0;bottom:0;left:0;width:270px;overflow:auto;z-index:5;background:var(--op);padding:60px 12px 16px;box-shadow:4px 0 24px #0008;transform:translateX(-105%);visibility:hidden;transition:transform .3s var(--ease),visibility .3s var(--ease)}
+#menu.open{transform:translateX(0);visibility:visible}
+#menuItems button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-bottom:4px}
+#menu .ico{width:22px;text-align:center;font-size:16px}
+#menu .sec{margin-top:12px;padding-top:10px;border-top:1px solid #fff2;display:flex;flex-direction:column;gap:6px}
+#menu label{font-size:12px;opacity:.8}
+#menu .about{font-size:12px;opacity:.8;line-height:1.45}
+#burger{position:relative;z-index:6}
+
+@media(min-width:800px){
+  main{max-width:920px;display:grid;grid-template-columns:1fr 280px;grid-template-rows:auto 1fr;column-gap:14px}
+  header{grid-column:1/-1}
+  #calc,#cur{grid-column:1;grid-row:2}
+  aside{grid-column:2;grid-row:2}
+}
+
+@keyframes pop{0%{opacity:.4;transform:scale(.97) translateY(3px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes sciIn{from{opacity:0;transform:scaleY(.88) translateY(-6px)}to{opacity:1;transform:scaleY(1) translateY(0)}}
+.pop{animation:pop 200ms var(--ease)}
+.view-in{animation:viewIn 260ms var(--ease)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<main>
+  <header>
+    <button id="burger" aria-label="Menu">☰</button>
+    <h1 id="title" style="flex:1">ক্যালকুলেটর</h1>
+    <button id="sciToggle">Sci</button>
+  </header>
+
+  <nav id="menu" aria-hidden="true">
+    <div id="menuItems"></div>
+    <div class="sec">
+      <label for="themeSelect" id="lblTheme">থিম</label>
+      <select id="themeSelect">
+        <option value="midnight">Midnight Slate</option>
+        <option value="oled">OLED Pitch</option>
+        <option value="nord">Nord Frost</option>
+        <option value="emerald">Emerald Terminal</option>
+      </select>
+
+      <label for="langSelect" id="lblLang">ভাষা</label>
+      <select id="langSelect">
+        <option value="bn">বাংলা</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="sec about">
+      <strong>About</strong>
+      <div>Built by Tawsif Khandaker</div>
+      <div>v1.6</div>
+    </div>
+  </nav>
+
+  <div id="calc" class="view-in">
+    <input id="s" inputmode="none">
+    <div id="sciKeys"></div>
+    <div id="keys"></div>
+    <div id="mem"></div>
+  </div>
+
+  <aside>
+    <h2 id="lblHist">হিসাবের ইতিহাস</h2>
+    <ul id="hist"></ul>
+    <button id="clear" style="width:100%">ইতিহাস মুছুন</button>
+  </aside>
+
+  <div id="cur" hidden>
+    <h2 id="kindName">কারেন্সি</h2>
+    <div class="row">
+      <input id="amt" type="number" value="1">
+      <select id="from"></select>
+      <select id="to"></select>
+    </div>
+    <div id="lblRate">রেট (১ ইউনিট = কত)</div>
+    <div class="row"><input id="rate" type="number" step="any"></div>
+    <div id="out"></div>
+    <small id="msg"></small><br>
+    <small><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></small>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const T = {
+  bn:{title:"ক্যালকুলেটর",hist:"হিসাবের ইতিহাস",clear:"ইতিহাস মুছুন",rate:"রেট (১ ইউনিট = কত)",theme:"থিম",lang:"ভাষা",load:"রেট আনা হচ্ছে...",ok:"রেট আপডেট: ",off:"অফলাইন রেট ব্যবহার হচ্ছে"},
+  en:{title:"Calculator",hist:"History",clear:"Clear history",rate:"Rate (1 unit =)",theme:"Theme",lang:"Language",load:"Loading rates...",ok:"Rates updated: ",off:"Using offline rates"}
+};
+const read = (k,f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
+const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+function anim(el, cls="pop"){
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+let lang = read("calc_lang","bn");
+let theme = read("calc_theme","midnight");
+let hist = read("calc_hist",[]);
+let rates = {USD:1,BDT:125.41,EUR:0.92,GBP:0.79,INR:85,SAR:3.75,AED:3.67,MYR:4.45};
+let updated = null, failed = false, kind = "cur", deg = true, ans = 0, mem = 0;
+
+function setMenuOpen(open){
+  $("menu").classList.toggle("open", open);
+  $("backdrop").classList.toggle("open", open);
+  $("menu").setAttribute("aria-hidden", String(!open));
+}
+
+function applyTheme(t){
+  theme = t;
+  document.documentElement.setAttribute("data-theme", t);
+  $("themeSelect").value = t;
+  save("calc_theme", t);
+}
+$("themeSelect").onchange = e => applyTheme(e.target.value);
+
+function statusText(){
+  const t = T[lang];
+  $("msg").textContent = updated ? t.ok + updated.toLocaleDateString(lang==="bn"?"bn-BD":"en-GB") : failed ? t.off : t.load;
+}
+
+function applyLang(){
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("langSelect").value = lang;
+  $("title").textContent = t.title;
+  $("lblHist").textContent = t.hist;
+  $("clear").textContent = t.clear;
+  $("lblRate").textContent = t.rate;
+  $("lblTheme").textContent = t.theme;
+  $("lblLang").textContent = t.lang;
+  drawMenu();
+  statusText();
+}
+$("langSelect").onchange = e => { lang = e.target.value; save("calc_lang", lang); applyLang(); };
+
+function drawHist(){
+  $("hist").replaceChildren(...hist.map(h => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.textContent = `${h.q} = ${h.r}`;
+    b.onclick = () => { $("s").value = h.r; anim($("s"), "pop"); };
+    li.append(b);
+    return li;
+  }));
+}
+$("clear").onclick = () => { hist = []; save("calc_hist", hist); drawHist(); };
+
+const rad = x => deg ? x*Math.PI/180 : x;
+const back = x => deg ? x*180/Math.PI : x;
+const clean = x => Math.abs(x) < 1e-12 ? 0 : x;
+function fact(n){ if (n<0 || !Number.isInteger(n) || n>170) return NaN; let r=1; for (let i=2;i<=n;i++) r*=i; return r; }
+const nPr = (n,r) => r>n || r<0 ? NaN : fact(n)/fact(n-r);
+const nCr = (n,r) => nPr(n,r)/fact(r);
+const scope = {
+  sin:x=>clean(Math.sin(rad(x))), cos:x=>clean(Math.cos(rad(x))),
+  tan:x=>deg && Math.abs(x%180)===90 ? NaN : clean(Math.tan(rad(x))),
+  asin:x=>back(Math.asin(x)), acos:x=>back(Math.acos(x)), atan:x=>back(Math.atan(x)),
+  log:Math.log10, ln:Math.log, sqrt:Math.sqrt, cbrt:Math.cbrt, exp:Math.exp, abs:Math.abs,
+  fact, nPr, nCr, π:Math.PI, e:Math.E
+};
+
+function calcExpr(){
+  const q = $("s").value;
+  if (!q) return;
+  try {
+    const js = q
+      .replaceAll("÷","/").replaceAll("×","*").replaceAll("−","-").replaceAll("^","**")
+      .replaceAll("%","/100").replaceAll("mod","%").replaceAll("Ans","("+ans+")")
+      .replaceAll("sin⁻¹(","asin(").replaceAll("cos⁻¹(","acos(").replaceAll("tan⁻¹(","atan(")
+      .replaceAll("²√(","sqrt(").replaceAll("³√(","cbrt(").replaceAll("|","abs");
+    const r = Function(...Object.keys(scope), "return (" + js + ")")(...Object.values(scope));
+    if (!Number.isFinite(r)) throw 0;
+    ans = Number(r.toPrecision(12));
+    const res = String(ans);
+    $("s").value = res;
+    anim($("s"), "pop");
+    hist = [{q, r:res}, ...hist].slice(0,10);
+    save("calc_hist", hist);
+    drawHist();
+  } catch { $("s").value = "Error"; anim($("s"), "pop"); }
+}
+
+const sciButtons = [
+  ["DEG","DEG"],["(","("],[")",")"],[",",","],
+  ["sin","sin("],["cos","cos("],["tan","tan("],["π","π"],
+  ["sin⁻¹","sin⁻¹("],["cos⁻¹","cos⁻¹("],["tan⁻¹","tan⁻¹("],["e","e"],
+  ["log","log("],["ln","ln("],["10ˣ","10^"],["eˣ","exp("],
+  ["xʸ","^"],["x²","^2"],["x³","^3"],["²√x","²√("],
+  ["³√x","³√("],["¹/ₓ","1/("],["|x|","abs("],["mod","mod"],
+  ["n!","fact("],["nCr","nCr("],["nPr","nPr("],["Ans","Ans"],
+  ["MC","MC"],["MR","MR"],["M+","M+"],["M−","M-"]
+];
+sciButtons.forEach(([label, ins]) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => {
+    const s = $("s");
+    if (ins === "DEG") { deg = !deg; b.textContent = deg ? "DEG" : "RAD"; return; }
+    if (ins === "MC") mem = 0;
+    else if (ins === "MR") s.value += mem < 0 ? `(${mem})` : mem;
+    else if (ins === "M+" || ins === "M-") {
+      calcExpr();
+      const v = Number(s.value);
+      if (s.value && Number.isFinite(v)) mem += ins === "M+" ? v : -v;
+    } else s.value += ins;
+    $("mem").textContent = mem ? "M = " + mem : "";
+  };
+  $("sciKeys").append(b);
+});
+
+const basicKeys = ["C","⌫","%","÷","7","8","9","×","4","5","6","−","1","2","3","+","±","0",".","="];
+basicKeys.forEach(k => {
+  const b = document.createElement("button");
+  b.textContent = k;
+  if (k === "=") b.className = "eq";
+  else if (!/^[0-9.]$/.test(k)) b.className = "op";
+  b.onclick = () => {
+    const s = $("s");
+    if (k === "C") s.value = "";
+    else if (k === "⌫") s.value = s.value.slice(0,-1);
+    else if (k === "±") s.value = s.value.startsWith("-") ? s.value.slice(1) : "-" + s.value;
+    else if (k === "=") calcExpr();
+    else s.value += k;
+  };
+  $("keys").append(b);
+});
+$("s").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); calcExpr(); } };
+
+const units = {
+  len:{m:1,km:.001,cm:100,ft:3.28084,inch:39.3701},
+  wt:{kg:1,g:1000,lb:2.20462},
+  temp:{"°C":1,"°F":1,K:1},
+  vol:{liter:1,ml:1000,gallon:.264172},
+  area:{"sq m":1,"sq ft":10.7639,acre:.0002471,shotok:.02471},
+  speed:{"km/h":1,"m/s":.277778,mph:.621371},
+  energy:{J:1,kJ:.001,kcal:.000239,kWh:2.777e-7},
+  time:{sec:1,min:1/60,hr:1/3600,day:1/86400},
+  data:{MB:1,KB:1024,GB:1/1024,TB:1/1048576}
+};
+const menuItems = [
+  ["calc","🧮","সাধারণ","Standard"],["sci","ƒ","সায়েন্টিফিক","Scientific"],["cur","💱","কারেন্সি","Currency"],
+  ["vol","🧊","আয়তন","Volume"],["len","📏","দৈর্ঘ্য","Length"],["wt","⚖️","ওজন","Weight"],
+  ["temp","🌡️","তাপমাত্রা","Temperature"],["speed","⚡","গতি","Speed"],["area","📐","ক্ষেত্রফল","Area"],
+  ["energy","🔋","শক্তি","Energy"],["time","⏱️","সময়","Time"],["data","💾","ডেটা","Data"]
+];
+
+function drawMenu(){
+  $("menuItems").replaceChildren(...menuItems.map(([k,ico,bn,en]) => {
+    const b = document.createElement("button");
+    b.innerHTML = `<span class="ico">${ico}</span><span>${lang==="bn"?bn:en}</span>`;
+    b.onclick = () => {
+      setMenuOpen(false);
+      if (k === "calc" || k === "sci") {
+        $("calc").hidden = false; $("cur").hidden = true;
+        $("sciKeys").hidden = k !== "sci";
+        anim($("calc"), "view-in");
+      } else {
+        kind = k; fillUnit();
+        $("calc").hidden = true; $("cur").hidden = false;
+        anim($("cur"), "view-in");
+      }
+    };
+    return b;
+  }));
+}
+
+function fillUnit(){
+  const item = menuItems.find(i => i[0]===kind);
+  $("kindName").textContent = lang==="bn" ? item[2] : item[3];
+  const list = kind === "cur" ? Object.keys(rates) : Object.keys(units[kind]);
+  ["from","to"].forEach(id => { $(id).replaceChildren(...list.map(u => new Option(u,u))); });
+  $("from").value = kind === "cur" ? "USD" : list[0];
+  $("to").value = kind === "cur" ? "BDT" : (list[1] || list[0]);
+  $("rate").parentElement.hidden = kind !== "cur";
+  $("lblRate").hidden = kind !== "cur";
+  calcConvert();
+}
+function calcConvert(){
+  const x = Number($("amt").value), f = $("from").value, t = $("to").value;
+  if (kind === "cur") {
+    const r = (rates[t] || 1) / (rates[f] || 1);
+    $("rate").value = r.toFixed(4);
+    $("out").textContent = (x * r).toFixed(2) + " " + t;
+  } else if (kind === "temp") {
+    const c = f==="°F" ? (x-32)*5/9 : f==="K" ? x-273.15 : x;
+    const r = t==="°F" ? c*9/5+32 : t==="K" ? c+273.15 : c;
+    $("out").textContent = Number(r.toFixed(4)) + " " + t;
+  } else {
+    const r = x * units[kind][t] / units[kind][f];
+    $("out").textContent = Number(r.toFixed(6)) + " " + t;
+  }
+  anim($("out"), "pop");
+}
+$("from").onchange = $("to").onchange = $("amt").oninput = calcConvert;
+$("rate").oninput = () => { $("out").textContent = (Number($("amt").value) * Number($("rate").value)).toFixed(2) + " " + $("to").value; anim($("out"), "pop"); };
+
+$("burger").onclick = () => setMenuOpen(!$("menu").classList.contains("open"));
+$("backdrop").onclick = () => setMenuOpen(false);
+$("sciToggle").onclick = () => {
+  $("calc").hidden = false; $("cur").hidden = true;
+  $("sciKeys").hidden = !$("sciKeys").hidden;
+  anim($("calc"), "view-in");
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") setMenuOpen(false); });
+
+applyTheme(theme);
+applyLang();
+drawHist();
+fillUnit();
+
+fetch("https://open.er-api.com/v6/latest/USD")
+  .then(r => r.json())
+  .then(d => { if (d && d.rates) { rates = d.rates; updated = new Date(d.time_last_update_unix*1000); statusText(); if (kind==="cur") fillUnit(); } })
+  .catch(() => { failed = true; statusText(); });
+</script>
+</body>
+</html>
